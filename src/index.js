@@ -34,13 +34,21 @@ client.once(Events.ClientReady, readyClient => {
   setInterval(async () => {
     const db = loadData();
     if (!db.checkinChannelId || !db.matches?.length) return;
-    const pending = db.matches.filter(m => m.status === 'scheduled' && !m.checkinPosted);
-    if (!pending.length) return;
+    const now = Date.now();
+    const FIFTEEN_MIN_MS = 15 * 60 * 1000;
+
+    const due = db.matches.filter(m => {
+      if (m.status !== 'scheduled' || m.checkinPosted) return false;
+      const matchMs = Date.parse(m.time);
+      if (Number.isNaN(matchMs)) return true;
+      return matchMs - FIFTEEN_MIN_MS <= now;
+    });
+    if (!due.length) return;
 
     const channel = await readyClient.channels.fetch(db.checkinChannelId).catch(() => null);
     if (!channel) return;
 
-    for (const match of pending) {
+    for (const match of due) {
       await channel.send(buildCheckinMessage(match)).catch(() => null);
       match.checkinPosted = true;
     }
