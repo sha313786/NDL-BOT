@@ -9,10 +9,10 @@ module.exports = {
     ),
 
   async execute(interaction) {
-    const apiKey = process.env.OPENAI_API_KEY;
+    const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey) {
       return interaction.reply({
-        content: 'AI Chatbot is not configured yet. Please set `OPENAI_API_KEY` in Render Environment.',
+        content: 'AI Chatbot is not configured yet. Please set `GEMINI_API_KEY` in Render Environment.',
         ephemeral: true,
       });
     }
@@ -21,34 +21,31 @@ module.exports = {
     await interaction.deferReply();
 
     try {
-      const res = await fetch('https://api.openai.com/v1/chat/completions', {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const res = await fetch(url, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${apiKey}`,
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          model: 'gpt-4o-mini',
-          messages: [
-            {
-              role: 'system',
-              content:
-                'You are the helpful AI assistant for NDL Esports (Naadan Legacy Esports, valorant.ndlesports.in). Be concise, friendly, and helpful with Valorant, esports, and general questions.',
-            },
-            { role: 'user', content: question },
-          ],
-          max_tokens: 500,
+          systemInstruction: {
+            parts: [
+              {
+                text: 'You are the helpful AI assistant for NDL Esports (Naadan Legacy Esports, valorant.ndlesports.in). Be concise, friendly, and helpful with Valorant, esports, and general questions.',
+              },
+            ],
+          },
+          contents: [{ role: 'user', parts: [{ text: question }] }],
         }),
       });
 
       if (!res.ok) {
         const errText = await res.text();
-        console.error('OpenAI API error:', res.status, errText);
-        return interaction.editReply('AI service returned an error. Please check your `OPENAI_API_KEY`.');
+        console.error('Gemini API error:', res.status, errText);
+        return interaction.editReply('AI service returned an error. Please check your `GEMINI_API_KEY`.');
       }
 
       const data = await res.json();
-      const answer = data.choices?.[0]?.message?.content?.trim() || 'No response generated.';
+      const answer =
+        data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || 'No response generated.';
 
       const embed = new EmbedBuilder()
         .setColor(0xff4655)
