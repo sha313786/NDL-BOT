@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: ndl-esports-discord-bot
+    runtime: node
+    plan: free
+    buildCommand: npm install && node src/deploy-commands.js
+    startCommand: npm start
+    envVars:
+      - key: DISCORD_TOKEN
+        sync: false
+      - key: CLIENT_ID
+        sync: false
+      - key: GUILD_ID
+        sync: false
+      - key: PORTAL_URL
+        value: https://valorant.ndlesports.in
