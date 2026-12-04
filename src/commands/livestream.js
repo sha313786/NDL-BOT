@@ -44,6 +44,27 @@ module.exports = {
     )
     .addSubcommand(sub =>
       sub
+        .setName('edit')
+        .setDescription('Edit an existing live stream alert (Admin only)')
+        .addStringOption(opt =>
+          opt.setName('channel_handle').setDescription('Channel handle/username to edit').setRequired(true)
+        )
+        .addChannelOption(opt =>
+          opt
+            .setName('discord_channel')
+            .setDescription('New Discord channel for notifications')
+            .addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement)
+            .setRequired(false)
+        )
+        .addStringOption(opt =>
+          opt
+            .setName('tag')
+            .setDescription('New tag/keyword filter (type "none" to clear)')
+            .setRequired(false)
+        )
+    )
+    .addSubcommand(sub =>
+      sub
         .setName('remove')
         .setDescription('Remove a tracked channel (Admin only)')
         .addStringOption(opt =>
@@ -98,6 +119,27 @@ module.exports = {
 
       return interaction.reply({
         content: `Added **${platform.toUpperCase()}** channel \`${handle}\`${tag ? ` (Tag filter: \`${tag}\`)` : ''}! Live notifications will be posted in ${discordChannel}.`,
+      });
+    }
+
+    if (sub === 'edit') {
+      const handle = interaction.options.getString('channel_handle').trim();
+      const stream = db.streams.find(s => s.handle.toLowerCase() === handle.toLowerCase());
+      if (!stream) {
+        return interaction.reply({ content: `Channel \`${handle}\` not found.`, ephemeral: true });
+      }
+
+      const newChannel = interaction.options.getChannel('discord_channel');
+      const newTag = interaction.options.getString('tag');
+
+      if (newChannel) stream.discordChannelId = newChannel.id;
+      if (newTag !== null) {
+        stream.tag = newTag.trim().toLowerCase() === 'none' ? null : newTag.trim();
+      }
+      saveData(db);
+
+      return interaction.reply({
+        content: `Updated \`${stream.handle}\`: Discord channel <#${stream.discordChannelId}>${stream.tag ? `, Tag: \`${stream.tag}\`` : ', No tag filter'}.`,
       });
     }
 
