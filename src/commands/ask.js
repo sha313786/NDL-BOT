@@ -54,6 +54,15 @@ module.exports = {
 
     try {
       const portalContext = await getPortalContext();
+      const member = interaction.member;
+      const roles = member?.roles?.cache
+        ? member.roles.cache
+            .filter(r => r.name !== '@everyone')
+            .map(r => r.name)
+            .join(', ')
+        : '';
+      const userContext = `Current Discord User: ${member?.displayName || interaction.user.username} (@${interaction.user.username}), Roles: ${roles || 'None'}.`;
+
       const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`;
       const res = await fetch(url, {
         method: 'POST',
@@ -68,6 +77,7 @@ Key facts you know:
 - Event: NDL Inaugural Valorant Tournament (running late Nov 2026 – Jan 31, 2027), featuring community/semi-pro teams, team roster portal, and free-agent scouting.
 - Organizers & Partners: Presented by NDL Esports, made by FiReWoLf, co-organized by SRB Studios, with casters/partners including Cronus Gaming, Deuz X Gaming, and Beema Gaming.
 - Discord Bot Commands: /register (register team), /team (view teams), /schedule (match schedule), /result (match results), /portal (portal link), /livestream (YouTube & Kick live alerts), /stats (Valorant player rank & stats), /ask (AI assistant).
+${userContext}
 ${portalContext ? `\nLive content from valorant.ndlesports.in:\n${portalContext}` : ''}
 Be concise, friendly, and helpful in English or Malayalam depending on the user's language.`,
               },
