@@ -6,6 +6,7 @@ const DATA_FILE = path.join(__dirname, '..', '..', 'data', 'tournament.json');
 const DEFAULT_DATA = {
   teams: [],
   matches: [],
+  streams: [],
 };
 
 function ensureDataFile() {

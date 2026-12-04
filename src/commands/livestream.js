@@ -1,0 +1,107 @@
+const { SlashCommandBuilder, EmbedBuilder, PermissionFlagsBits, ChannelType } = require('discord.js');
+const { loadData, saveData } = require('../data/store');
+
+module.exports = {
+  data: new SlashCommandBuilder()
+    .setName('livestream')
+    .setDescription('Manage YouTube & Kick live stream notifications')
+    .addSubcommand(sub =>
+      sub
+        .setName('add')
+        .setDescription('Add a YouTube or Kick channel for live notifications (Admin only)')
+        .addStringOption(opt =>
+          opt
+            .setName('platform')
+            .setDescription('Streaming platform')
+            .setRequired(true)
+            .addChoices(
+              { name: 'YouTube', value: 'youtube' },
+              { name: 'Kick', value: 'kick' }
+            )
+        )
+        .addStringOption(opt =>
+          opt
+            .setName('channel_handle')
+            .setDescription('YouTube @handle / Channel ID (e.g. @ndlesports) or Kick username')
+            .setRequired(true)
+        )
+        .addChannelOption(opt =>
+          opt
+            .setName('discord_channel')
+            .setDescription('Discord channel to post notifications in')
+            .addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement)
+            .setRequired(true)
+        )
+    )
+    .addSubcommand(sub =>
+      sub.setName('list').setDescription('List all tracked YouTube & Kick channels')
+    )
+    .addSubcommand(sub =>
+      sub
+        .setName('remove')
+        .setDescription('Remove a tracked channel (Admin only)')
+        .addStringOption(opt =>
+          opt.setName('channel_handle').setDescription('Channel handle/username to remove').setRequired(true)
+        )
+    ),
+
+  async execute(interaction) {
+    const sub = interaction.options.getSubcommand();
+    const db = loadData();
+    if (!db.streams) db.streams = [];
+
+    if (sub === 'list') {
+      if (!db.streams.length) {
+        return interaction.reply({ content: 'No live stream channels are currently tracked.', ephemeral: true });
+      }
+      const lines = db.streams.map(
+        s => `• **${s.platform.toUpperCase()}**: \`${s.handle}\` → <#${s.discordChannelId}>`
+      );
+      const embed = new EmbedBuilder()
+        .setColor(0xff4655)
+        .setTitle('NDL Esports — Tracked Live Streams')
+        .setDescription(lines.join('\n'));
+      return interaction.reply({ embeds: [embed] });
+    }
+
+    if (!interaction.memberPermissions.has(PermissionFlagsBits.ManageGuild)) {
+      return interaction.reply({ content: 'You need Manage Server permission to configure live streams.', ephemeral: true });
+    }
+
+    if (sub === 'add') {
+      const platform = interaction.options.getString('platform');
+      const handle = interaction.options.getString('channel_handle').trim();
+      const discordChannel = interaction.options.getChannel('discord_channel');
+
+      const exists = db.streams.some(
+        s => s.platform === platform && s.handle.toLowerCase() === handle.toLowerCase()
+      );
+      if (exists) {
+        return interaction.reply({ content: `**${handle}** (${platform}) is already tracked!`, ephemeral: true });
+      }
+
+      db.streams.push({
+        platform,
+        handle,
+        discordChannelId: discordChannel.id,
+        lastLiveId: null,
+      });
+      saveData(db);
+
+      return interaction.reply({
+        content: `Added **${platform.toUpperCase()}** channel \`${handle}\`! Live notifications will be posted in ${discordChannel}.`,
+      });
+    }
+
+    if (sub === 'remove') {
+      const handle = interaction.options.getString('channel_handle').trim();
+      const before = db.streams.length;
+      db.streams = db.streams.filter(s => s.handle.toLowerCase() !== handle.toLowerCase());
+      if (db.streams.length === before) {
+        return interaction.reply({ content: `Channel \`${handle}\` not found.`, ephemeral: true });
+      }
+      saveData(db);
+      return interaction.reply({ content: `Removed \`${handle}\` from live notifications.` });
+    }
+  },
+};

@@ -3,6 +3,7 @@ const fs = require('fs');
 const http = require('http');
 const path = require('path');
 const { Client, Collection, Events, GatewayIntentBits } = require('discord.js');
+const { startStreamWatcher } = require('./utils/streamWatcher');
 
 const client = new Client({
   intents: [GatewayIntentBits.Guilds],
@@ -21,6 +22,7 @@ for (const file of commandFiles) {
 
 client.once(Events.ClientReady, readyClient => {
   console.log(`NDL Esports Bot online as ${readyClient.user.tag}`);
+  startStreamWatcher(readyClient);
 });
 
 client.on(Events.InteractionCreate, async interaction => {
