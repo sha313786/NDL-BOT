@@ -6,6 +6,7 @@ const { Client, Collection, EmbedBuilder, Events, GatewayIntentBits } = require(
 const { initStore, loadData, saveData } = require('./data/store');
 const { startStreamWatcher } = require('./utils/streamWatcher');
 const { askGemini } = require('./commands/ask');
+const { buildCheckinMessage } = require('./commands/checkin');
 
 const client = new Client({
   intents: [
@@ -29,6 +30,22 @@ for (const file of commandFiles) {
 client.once(Events.ClientReady, readyClient => {
   console.log(`NDL Esports Bot online as ${readyClient.user.tag}`);
   startStreamWatcher(readyClient);
+
+  setInterval(async () => {
+    const db = loadData();
+    if (!db.checkinChannelId || !db.matches?.length) return;
+    const pending = db.matches.filter(m => m.status === 'scheduled' && !m.checkinPosted);
+    if (!pending.length) return;
+
+    const channel = await readyClient.channels.fetch(db.checkinChannelId).catch(() => null);
+    if (!channel) return;
+
+    for (const match of pending) {
+      await channel.send(buildCheckinMessage(match)).catch(() => null);
+      match.checkinPosted = true;
+    }
+    saveData(db);
+  }, 60 * 1000);
 });
 
 client.on(Events.InteractionCreate, async interaction => {

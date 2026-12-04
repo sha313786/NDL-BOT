@@ -9,6 +9,7 @@ const DEFAULT_DATA = {
   matches: [],
   streams: [],
   aiChannelId: null,
+  checkinChannelId: null,
 };
 
 let cachedData = null;
