@@ -32,6 +32,12 @@ module.exports = {
             .addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement)
             .setRequired(true)
         )
+        .addStringOption(opt =>
+          opt
+            .setName('tag')
+            .setDescription('Optional tag/keyword required in stream title (e.g. #NDL)')
+            .setRequired(false)
+        )
     )
     .addSubcommand(sub =>
       sub.setName('list').setDescription('List all tracked YouTube & Kick channels')
@@ -55,7 +61,7 @@ module.exports = {
         return interaction.reply({ content: 'No live stream channels are currently tracked.', ephemeral: true });
       }
       const lines = db.streams.map(
-        s => `• **${s.platform.toUpperCase()}**: \`${s.handle}\` → <#${s.discordChannelId}>`
+        s => `• **${s.platform.toUpperCase()}**: \`${s.handle}\` → <#${s.discordChannelId}>${s.tag ? ` (Tag: \`${s.tag}\`)` : ''}`
       );
       const embed = new EmbedBuilder()
         .setColor(0xff4655)
@@ -72,6 +78,7 @@ module.exports = {
       const platform = interaction.options.getString('platform');
       const handle = interaction.options.getString('channel_handle').trim();
       const discordChannel = interaction.options.getChannel('discord_channel');
+      const tag = interaction.options.getString('tag')?.trim() || null;
 
       const exists = db.streams.some(
         s => s.platform === platform && s.handle.toLowerCase() === handle.toLowerCase()
@@ -84,12 +91,13 @@ module.exports = {
         platform,
         handle,
         discordChannelId: discordChannel.id,
+        tag,
         lastLiveId: null,
       });
       saveData(db);
 
       return interaction.reply({
-        content: `Added **${platform.toUpperCase()}** channel \`${handle}\`! Live notifications will be posted in ${discordChannel}.`,
+        content: `Added **${platform.toUpperCase()}** channel \`${handle}\`${tag ? ` (Tag filter: \`${tag}\`)` : ''}! Live notifications will be posted in ${discordChannel}.`,
       });
     }
 

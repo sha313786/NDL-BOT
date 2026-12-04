@@ -59,6 +59,10 @@ async function pollStreams(client) {
 
       if (!live || live.id === stream.lastLiveId) continue;
 
+      if (stream.tag && !live.title.toLowerCase().includes(stream.tag.toLowerCase())) {
+        continue;
+      }
+
       const channel = await client.channels.fetch(stream.discordChannelId).catch(() => null);
       if (!channel) continue;
 
