@@ -2,12 +2,17 @@ require('dotenv').config();
 const fs = require('fs');
 const http = require('http');
 const path = require('path');
-const { Client, Collection, Events, GatewayIntentBits } = require('discord.js');
-const { initStore } = require('./data/store');
+const { Client, Collection, EmbedBuilder, Events, GatewayIntentBits } = require('discord.js');
+const { initStore, loadData, saveData } = require('./data/store');
 const { startStreamWatcher } = require('./utils/streamWatcher');
+const { askGemini } = require('./commands/ask');
 
 const client = new Client({
-  intents: [GatewayIntentBits.Guilds],
+  intents: [
+    GatewayIntentBits.Guilds,
+    GatewayIntentBits.GuildMessages,
+    GatewayIntentBits.MessageContent,
+  ],
 });
 
 client.commands = new Collection();
@@ -27,6 +32,29 @@ client.once(Events.ClientReady, readyClient => {
 });
 
 client.on(Events.InteractionCreate, async interaction => {
+  if (interaction.isButton() && interaction.customId.startsWith('checkin_')) {
+    const matchId = interaction.customId.replace('checkin_', '');
+    const db = loadData();
+    const match = db.matches.find(m => m.id === matchId);
+    if (!match) {
+      return interaction.reply({ content: 'Match not found.', ephemeral: true });
+    }
+    if (!match.checkedIn) match.checkedIn = [];
+    const userTag = `<@${interaction.user.id}>`;
+    if (match.checkedIn.includes(userTag)) {
+      return interaction.reply({ content: 'You are already checked in!', ephemeral: true });
+    }
+    match.checkedIn.push(userTag);
+    saveData(db);
+
+    const embed = EmbedBuilder.from(interaction.message.embeds[0]).setFields({
+      name: 'Checked In',
+      value: match.checkedIn.join('\n'),
+    });
+    await interaction.update({ embeds: [embed] });
+    return;
+  }
+
   if (!interaction.isChatInputCommand()) return;
 
   const command = client.commands.get(interaction.commandName);
@@ -42,6 +70,27 @@ client.on(Events.InteractionCreate, async interaction => {
     } else {
       await interaction.reply(reply);
     }
+  }
+});
+
+client.on(Events.MessageCreate, async message => {
+  if (message.author.bot || !message.guild) return;
+  const db = loadData();
+  const isAiChannel = db.aiChannelId && message.channel.id === db.aiChannelId;
+  const isMentioned = message.mentions.has(client.user);
+
+  if (!isAiChannel && !isMentioned) return;
+  if (!process.env.GEMINI_API_KEY) return;
+
+  const question = message.content.replace(/<@!?\d+>/g, '').trim();
+  if (!question) return;
+
+  try {
+    await message.channel.sendTyping();
+    const answer = await askGemini(question, message.member, message.author);
+    await message.reply(answer.slice(0, 2000));
+  } catch (err) {
+    console.error('AI message error:', err.message);
   }
 });
 

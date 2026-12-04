@@ -8,6 +8,7 @@ const DEFAULT_DATA = {
   teams: [],
   matches: [],
   streams: [],
+  aiChannelId: null,
 };
 
 let cachedData = null;
