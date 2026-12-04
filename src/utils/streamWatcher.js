@@ -11,12 +11,12 @@ async function checkYouTubeLive(handle) {
   });
   if (!res.ok) return null;
   const html = await res.text();
-  if (!html.includes('"isLive":true')) return null;
 
-  const videoIdMatch = html.match(/"videoId":"([a-zA-Z0-9_-]{11})"/);
+  const canonicalMatch = html.match(/<link rel="canonical" href="https:\/\/www\.youtube\.com\/watch\?v=([a-zA-Z0-9_-]{11})">/);
+  if (!canonicalMatch || !html.includes('"isLive":true')) return null;
+
+  const videoId = canonicalMatch[1];
   const titleMatch = html.match(/<title>(.*?) - YouTube<\/title>/);
-  const videoId = videoIdMatch ? videoIdMatch[1] : null;
-  if (!videoId) return null;
 
   return {
     id: videoId,
