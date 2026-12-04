@@ -14,3 +14,5 @@ services:
         sync: false
       - key: PORTAL_URL
         value: https://valorant.ndlesports.in
+      - key: MONGODB_URI
+        sync: false

@@ -3,6 +3,7 @@ const fs = require('fs');
 const http = require('http');
 const path = require('path');
 const { Client, Collection, Events, GatewayIntentBits } = require('discord.js');
+const { initStore } = require('./data/store');
 const { startStreamWatcher } = require('./utils/streamWatcher');
 
 const client = new Client({
@@ -44,7 +45,10 @@ client.on(Events.InteractionCreate, async interaction => {
   }
 });
 
-client.login(process.env.DISCORD_TOKEN);
+(async () => {
+  await initStore();
+  await client.login(process.env.DISCORD_TOKEN);
+})();
 
 const port = process.env.PORT || 3000;
 http
