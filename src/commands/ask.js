@@ -1,5 +1,37 @@
 const { SlashCommandBuilder, EmbedBuilder } = require('discord.js');
 
+let cachedSiteText = '';
+let lastFetchTime = 0;
+const CACHE_TTL_MS = 5 * 60 * 1000;
+
+async function getPortalContext() {
+  if (cachedSiteText && Date.now() - lastFetchTime < CACHE_TTL_MS) {
+    return cachedSiteText;
+  }
+  try {
+    const portalUrl = process.env.PORTAL_URL || 'https://valorant.ndlesports.in';
+    const res = await fetch(portalUrl, {
+      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; NDLBot/1.0)' },
+    });
+    if (!res.ok) return cachedSiteText;
+    const html = await res.text();
+    const text = html
+      .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+      .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 6000);
+    if (text) {
+      cachedSiteText = text;
+      lastFetchTime = Date.now();
+    }
+  } catch (err) {
+    console.error('Portal fetch error:', err.message);
+  }
+  return cachedSiteText;
+}
+
 module.exports = {
   data: new SlashCommandBuilder()
     .setName('ask')
@@ -21,6 +53,7 @@ module.exports = {
     await interaction.deferReply();
 
     try {
+      const portalContext = await getPortalContext();
       const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`;
       const res = await fetch(url, {
         method: 'POST',
@@ -35,6 +68,7 @@ Key facts you know:
 - Event: NDL Inaugural Valorant Tournament (running late Nov 2026 – Jan 31, 2027), featuring community/semi-pro teams, team roster portal, and free-agent scouting.
 - Organizers & Partners: Presented by NDL Esports, made by FiReWoLf, co-organized by SRB Studios, with casters/partners including Cronus Gaming, Deuz X Gaming, and Beema Gaming.
 - Discord Bot Commands: /register (register team), /team (view teams), /schedule (match schedule), /result (match results), /portal (portal link), /livestream (YouTube & Kick live alerts), /stats (Valorant player rank & stats), /ask (AI assistant).
+${portalContext ? `\nLive content from valorant.ndlesports.in:\n${portalContext}` : ''}
 Be concise, friendly, and helpful in English or Malayalam depending on the user's language.`,
               },
             ],
