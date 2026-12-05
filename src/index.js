@@ -101,7 +101,8 @@ client.on(Events.InteractionCreate, async interaction => {
 client.on(Events.MessageCreate, async message => {
   if (message.author.bot || !message.guild) return;
   const db = loadData();
-  const isAiChannel = db.aiChannelId && message.channel.id === db.aiChannelId;
+  const aiChannelId = db.aiChannelId || '1578522816033333358';
+  const isAiChannel = message.channel.id === aiChannelId;
 
   if (!isAiChannel) return;
   if (!process.env.GEMINI_API_KEY) return;
