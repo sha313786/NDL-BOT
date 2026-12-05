@@ -102,9 +102,8 @@ client.on(Events.MessageCreate, async message => {
   if (message.author.bot || !message.guild) return;
   const db = loadData();
   const isAiChannel = db.aiChannelId && message.channel.id === db.aiChannelId;
-  const isMentioned = message.mentions.has(client.user);
 
-  if (!isAiChannel && !isMentioned) return;
+  if (!isAiChannel) return;
   if (!process.env.GEMINI_API_KEY) return;
 
   const question = message.content.replace(/<@!?\d+>/g, '').trim();
