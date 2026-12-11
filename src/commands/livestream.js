@@ -70,6 +70,18 @@ module.exports = {
         .addStringOption(opt =>
           opt.setName('channel_handle').setDescription('Channel handle/username to remove').setRequired(true)
         )
+    )
+    .addSubcommand(sub =>
+      sub
+        .setName('test')
+        .setDescription('Send a sample live notification to test the embed (Admin only)')
+        .addChannelOption(opt =>
+          opt
+            .setName('discord_channel')
+            .setDescription('Channel to send the test notification to (defaults to current)')
+            .addChannelTypes(ChannelType.GuildText, ChannelType.GuildAnnouncement)
+            .setRequired(false)
+        )
     ),
 
   async execute(interaction) {
@@ -152,6 +164,33 @@ module.exports = {
       }
       saveData(db);
       return interaction.reply({ content: `Removed \`${handle}\` from live notifications.` });
+    }
+
+    if (sub === 'test') {
+      const { ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
+      const targetChannel = interaction.options.getChannel('discord_channel') || interaction.channel;
+
+      const embed = new EmbedBuilder()
+        .setColor(0xff0000)
+        .setTitle('🔴 YouTube Live: @ndlesports (TEST)')
+        .setDescription('**NDL Inaugural Valorant Tournament — Live Stream Test #NDL**')
+        .setURL('https://valorant.ndlesports.in')
+        .addFields(
+          { name: 'Platform', value: 'YouTube Live', inline: true },
+          { name: 'Channel', value: '@ndlesports', inline: true }
+        )
+        .setFooter({ text: 'NAADAN LEGACY ESPORTS • Live Notification' })
+        .setTimestamp();
+
+      const row = new ActionRowBuilder().addComponents(
+        new ButtonBuilder()
+          .setLabel('Watch Live')
+          .setStyle(ButtonStyle.Link)
+          .setURL('https://valorant.ndlesports.in')
+      );
+
+      await targetChannel.send({ content: '**@ndlesports** is now LIVE! (Test)', embeds: [embed], components: [row] });
+      return interaction.reply({ content: `Test notification sent to ${targetChannel}!`, ephemeral: true });
     }
   },
 };
