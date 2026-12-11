@@ -2,6 +2,8 @@ const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('
 const { loadData, saveData } = require('../data/store');
 
 const POLL_INTERVAL_MS = 2 * 60 * 1000; // 2 minutes
+let isPolling = false;
+const recentlyNotified = new Set();
 
 async function checkYouTubeLive(handle) {
   const pathPart = handle.startsWith('UC') ? `channel/${handle}` : handle.startsWith('@') ? handle : `@${handle}`;
@@ -46,47 +48,57 @@ async function checkKickLive(username) {
 }
 
 async function pollStreams(client) {
-  const db = loadData();
-  if (!db.streams || !db.streams.length) return;
+  if (isPolling) return;
+  isPolling = true;
+  try {
+    const db = loadData();
+    if (!db.streams || !db.streams.length) return;
 
-  let changed = false;
-  for (const stream of db.streams) {
-    try {
-      const live =
-        stream.platform === 'youtube'
-          ? await checkYouTubeLive(stream.handle)
-          : await checkKickLive(stream.handle);
+    let changed = false;
+    for (const stream of db.streams) {
+      try {
+        const live =
+          stream.platform === 'youtube'
+            ? await checkYouTubeLive(stream.handle)
+            : await checkKickLive(stream.handle);
 
-      if (!live || live.id === stream.lastLiveId) continue;
+        if (!live || live.id === stream.lastLiveId) continue;
 
-      if (stream.tag && !live.title.toLowerCase().includes(stream.tag.toLowerCase())) {
-        continue;
+        const cacheKey = `${stream.platform}:${stream.handle.toLowerCase()}:${live.id}`;
+        if (recentlyNotified.has(cacheKey)) continue;
+
+        if (stream.tag && !live.title.toLowerCase().includes(stream.tag.toLowerCase())) {
+          continue;
+        }
+
+        const channel = await client.channels.fetch(stream.discordChannelId).catch(() => null);
+        if (!channel) continue;
+
+        const embed = new EmbedBuilder()
+          .setColor(live.color)
+          .setTitle(`🔴 ${live.platformLabel}: ${stream.handle}`)
+          .setDescription(`**${live.title}**`)
+          .setURL(live.url)
+          .setFooter({ text: 'NAADAN LEGACY ESPORTS • Live Notification' })
+          .setTimestamp();
+
+        const row = new ActionRowBuilder().addComponents(
+          new ButtonBuilder().setLabel('Watch Live').setStyle(ButtonStyle.Link).setURL(live.url)
+        );
+
+        await channel.send({ content: `@everyone **${stream.handle}** is now LIVE!`, embeds: [embed], components: [row] });
+        recentlyNotified.add(cacheKey);
+        stream.lastLiveId = live.id;
+        changed = true;
+      } catch (err) {
+        console.error(`Stream check error for ${stream.platform}:${stream.handle}:`, err.message);
       }
-
-      const channel = await client.channels.fetch(stream.discordChannelId).catch(() => null);
-      if (!channel) continue;
-
-      const embed = new EmbedBuilder()
-        .setColor(live.color)
-        .setTitle(`🔴 ${live.platformLabel}: ${stream.handle}`)
-        .setDescription(`**${live.title}**`)
-        .setURL(live.url)
-        .setFooter({ text: 'NAADAN LEGACY ESPORTS • Live Notification' })
-        .setTimestamp();
-
-      const row = new ActionRowBuilder().addComponents(
-        new ButtonBuilder().setLabel('Watch Live').setStyle(ButtonStyle.Link).setURL(live.url)
-      );
-
-      await channel.send({ content: `@everyone **${stream.handle}** is now LIVE!`, embeds: [embed], components: [row] });
-      stream.lastLiveId = live.id;
-      changed = true;
-    } catch (err) {
-      console.error(`Stream check error for ${stream.platform}:${stream.handle}:`, err.message);
     }
-  }
 
-  if (changed) saveData(db);
+    if (changed) saveData(db);
+  } finally {
+    isPolling = false;
+  }
 }
 
 function startStreamWatcher(client) {
