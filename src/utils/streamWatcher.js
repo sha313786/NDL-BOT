@@ -24,6 +24,7 @@ async function checkYouTubeLive(handle) {
     id: videoId,
     title: titleMatch ? titleMatch[1] : `${handle} is LIVE on YouTube!`,
     url: `https://www.youtube.com/watch?v=${videoId}`,
+    thumbnail: `https://i.ytimg.com/vi/${videoId}/maxresdefault.jpg`,
     color: 0xff0000,
     platformLabel: 'YouTube Live',
   };
@@ -42,6 +43,7 @@ async function checkKickLive(username) {
     id: String(data.livestream.id),
     title: data.livestream.session_title || `${username} is LIVE on Kick!`,
     url: `https://kick.com/${username}`,
+    thumbnail: data.livestream.thumbnail?.url || null,
     color: 0x53fc18,
     platformLabel: 'Kick Live',
   };
@@ -79,6 +81,11 @@ async function pollStreams(client) {
           .setTitle(`🔴 ${live.platformLabel}: ${stream.handle}`)
           .setDescription(`**${live.title}**`)
           .setURL(live.url)
+          .addFields(
+            { name: 'Platform', value: live.platformLabel, inline: true },
+            { name: 'Channel', value: stream.handle, inline: true }
+          )
+          .setImage(live.thumbnail || null)
           .setFooter({ text: 'NAADAN LEGACY ESPORTS • Live Notification' })
           .setTimestamp();
 
