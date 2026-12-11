@@ -15,7 +15,7 @@ async function checkYouTubeLive(handle) {
   const html = await res.text();
 
   const canonicalMatch = html.match(/<link rel="canonical" href="https:\/\/www\.youtube\.com\/watch\?v=([a-zA-Z0-9_-]{11})">/);
-  if (!canonicalMatch || !html.includes('"isLive":true')) return null;
+  if (!canonicalMatch || !html.includes('"isLive":true') || html.includes('"isUpcoming":true')) return null;
 
   const videoId = canonicalMatch[1];
   const titleMatch = html.match(/<title>(.*?) - YouTube<\/title>/);
