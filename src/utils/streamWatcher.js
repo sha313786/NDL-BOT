@@ -9,13 +9,21 @@ async function checkYouTubeLive(handle) {
   const pathPart = handle.startsWith('UC') ? `channel/${handle}` : handle.startsWith('@') ? handle : `@${handle}`;
   const url = `https://www.youtube.com/${pathPart}/live`;
   const res = await fetch(url, {
-    headers: { 'User-Agent': 'Mozilla/5.0 (compatible; NDLBot/1.0)' },
+    headers: {
+      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+      'Accept-Language': 'en-US,en;q=0.9',
+    },
   });
-  if (!res.ok) return null;
+  if (!res.ok) {
+    console.log(`YouTube fetch ${url} returned ${res.status}`);
+    return null;
+  }
   const html = await res.text();
 
   const canonicalMatch = html.match(/<link rel="canonical" href="https:\/\/www\.youtube\.com\/watch\?v=([a-zA-Z0-9_-]{11})">/);
-  if (!canonicalMatch || !html.includes('"isLive":true') || html.includes('"isLiveNow":false')) return null;
+  if (!canonicalMatch || !html.includes('"isLive":true') || html.includes('"isLiveNow":false')) {
+    return null;
+  }
 
   const videoId = canonicalMatch[1];
   const titleMatch = html.match(/<title>(.*?) - YouTube<\/title>/);
